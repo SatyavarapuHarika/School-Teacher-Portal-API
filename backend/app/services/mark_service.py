@@ -5,7 +5,8 @@ from app.logger import logger
 
 from app.database.models import (Student,Subject,ClassRoom,Exam,Marks)
 
-from app.schemas.schemas import (MarksResponse,MarkDetail, MarksCreate,MarksCreateResponse,StudentExamResult,SubjectMark,ClassExamResultsResponse,SortBy)
+from app.schemas.schemas import (MarksResponse,MarkDetail, MarksCreate,MarksCreateResponse,StudentExamResult,SubjectMark,ClassExamResultsResponse,SortBy,OverallStudentResult,
+    OverallAcademicResponse,)
 
 def get_marks(db: Session,student_id: int,exam_id: int):
     logger.info("Fetching marks for student_id=%s and exam_id=%s",student_id,exam_id)
@@ -156,7 +157,7 @@ def get_class_exam_results(
     db: Session,
     grade: int,
     section: str,
-    exam_id: int,
+    exam_id: int | None,
     page: int,
     limit: int,
     sort_by: SortBy
@@ -175,6 +176,168 @@ def get_class_exam_results(
         raise HTTPException(
             status_code=404,
             detail="Classroom not found"
+        )
+    
+
+    if exam_id is None:
+
+        students = (
+            db.query(Student)
+            .filter(
+                Student.class_room_id == classroom.class_room_id
+            )
+            .order_by(Student.roll_number)
+            .all()
+        )
+
+        ranked_results = []
+
+        for student in students:
+
+            exam_summary = (
+                db.query(
+                    Marks.exam_id,
+                    func.sum(Marks.obtained_marks).label("obtained"),
+                    func.sum(Marks.maximum_marks).label("maximum")
+                )
+                .filter(
+                    Marks.student_id == student.student_id
+                )
+                .group_by(Marks.exam_id)
+                .all()
+            )
+
+            ut1 = 0
+            ut2 = 0
+            mid = 0
+            final = 0
+
+            for row in exam_summary:
+
+                percentage = round(
+                    (row.obtained / row.maximum) * 100,
+                    2
+                )
+
+                if row.exam_id == 1:
+                    ut1 = percentage
+
+                elif row.exam_id == 2:
+                    ut2 = percentage
+
+                elif row.exam_id == 3:
+                    mid = percentage
+
+                elif row.exam_id == 4:
+                    final = percentage
+
+            overall = round(
+                (ut1 + ut2 + mid + final) / 4,
+                2
+            )
+
+            if overall >= 90:
+                grade_name = "A+"
+                performance = "Outstanding"
+
+            elif overall >= 80:
+                grade_name = "A"
+                performance = "Excellent"
+
+            elif overall >= 70:
+                grade_name = "B"
+                performance = "Very Good"
+
+            elif overall >= 60:
+                grade_name = "C"
+                performance = "Good"
+
+            elif overall >= 50:
+                grade_name = "D"
+                performance = "Average"
+
+            else:
+                grade_name = "F"
+                performance = "Needs Improvement"
+
+            ranked_results.append(
+
+                OverallStudentResult(
+
+                    rank=0,
+
+                    student_id=student.student_id,
+
+                    roll_number=student.roll_number,
+
+                    student_name=student.full_name,
+
+                    unit_test_1_percentage=ut1,
+
+                    unit_test_2_percentage=ut2,
+
+                    mid_term_percentage=mid,
+
+                    final_exam_percentage=final,
+
+                    overall_percentage=overall,
+
+                    overall_grade=grade_name,
+
+                    academic_performance=performance
+                )
+            )
+        ranked_results.sort(key=lambda x: x.overall_percentage,reverse=True) 
+
+
+
+        ranked_results.sort(
+        key=lambda x: x.overall_percentage,
+        reverse=True
+    )
+
+        for rank, student in enumerate(
+            ranked_results,
+            start=1
+        ):
+            student.rank = rank
+
+        if sort_by == SortBy.roll_number:
+
+            ranked_results.sort(
+                key=lambda x: x.roll_number
+            )
+
+        else:
+
+            ranked_results.sort(
+                key=lambda x: x.rank
+            )
+
+        total_students = len(ranked_results)
+
+        total_pages = (
+            total_students + limit - 1
+        ) // limit
+
+        start = (page - 1) * limit
+        end = start + limit
+
+        return OverallAcademicResponse(
+
+            grade=classroom.grade,
+
+            section=classroom.section,
+
+            total_students=total_students,
+
+            current_page=page,
+
+            limit=limit,
+
+            total_pages=total_pages,
+
+            results=ranked_results[start:end]
         )
 
     exam = (

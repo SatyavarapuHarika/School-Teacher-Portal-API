@@ -212,3 +212,27 @@ class ClassExamResultsResponse(BaseModel):
 
 
 
+class OverallStudentResult(BaseModel):
+    rank: int
+    student_id: int
+    roll_number: int
+    student_name: str
+
+    unit_test_1_percentage: float
+    unit_test_2_percentage: float
+    mid_term_percentage: float
+    final_exam_percentage: float
+
+    overall_percentage: float
+    overall_grade: str
+    academic_performance: str
+
+
+class OverallAcademicResponse(BaseModel):
+    grade: int
+    section: str
+    total_students: int
+    current_page: int
+    limit: int
+    total_pages: int
+    results: list[OverallStudentResult]

@@ -1,9 +1,11 @@
 from fastapi import FastAPI, Depends,HTTPException
 from sqlalchemy.orm import Session
 from app.logger import logger
+from typing import Union
+
 
 from app.database.database import get_db
-from app.schemas.schemas import (TeacherProfileResponse,MyClassStudentResponse, AttendanceCreate,AttendanceCreateResponse,MonthlyAttendanceResponse,MarksResponse,MarksCreate,MarksCreateResponse,AnnouncementResponse,AnnouncementCreate,AnnouncementCreateResponse,FeeResponse,FeePaymentUpdate,TeacherHistoryResponse,ClassExamResultsResponse,SortBy)
+from app.schemas.schemas import (TeacherProfileResponse,MyClassStudentResponse, AttendanceCreate,AttendanceCreateResponse,MonthlyAttendanceResponse,MarksResponse,MarksCreate,MarksCreateResponse,AnnouncementResponse,AnnouncementCreate,AnnouncementCreateResponse,FeeResponse,FeePaymentUpdate,TeacherHistoryResponse,ClassExamResultsResponse,OverallAcademicResponse,SortBy)
 from app.services.profile_service import get_teacher_profile
 from app.services.student_service import get_my_class_students,get_history_class_students
 from app.services.attendance_service import (create_attendance,get_monthly_attendance)
@@ -59,8 +61,8 @@ def add_attendance(attendance_data: AttendanceCreate,db: Session = Depends(get_d
     return create_attendance(db,attendance_data)
 
 
-@app.get("/marks/class-results",response_model=ClassExamResultsResponse)
-def class_exam_results(grade: int,section: str,exam_id: int,page: int,limit: int,sort_by: SortBy=SortBy.rank,db: Session = Depends(get_db)):
+@app.get("/marks/class-results",response_model=Union[ClassExamResultsResponse,OverallAcademicResponse])
+def class_exam_results(grade: int,section: str,exam_id: int=None,page: int=1,limit: int=10,sort_by: SortBy=SortBy.rank,db: Session = Depends(get_db)):
     if page < 1:
         raise HTTPException(status_code=400,detail="Page must be greater than 0")
     if limit < 1:
