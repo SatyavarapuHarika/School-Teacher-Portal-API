@@ -10,7 +10,7 @@ class User(Base):
     email = Column(String(100), unique=True, nullable=False)
     password = Column(String(255), nullable=False)
     phone = Column(String(15))
-    role = Column(String(20), nullable=False)
+    # role = Column(String(20), nullable=False)
 
 
 
@@ -37,10 +37,23 @@ class Student(Base):
     full_name = Column(String(100), nullable=False)
     gender = Column(String(10))
     dob = Column(String(20))
-    parent_name = Column(String(100))
-    parent_phone = Column(String(15))
+    # parent_name = Column(String(100))
+    # parent_phone = Column(String(15))
     address = Column(String(255))
     class_room_id = Column(Integer,ForeignKey("class_rooms.class_room_id"),nullable=False)
+
+class Parent(Base):
+    __tablename__ = "parents"
+
+    parent_id = Column(Integer, primary_key=True, index=True)
+    parent_name = Column(String(100), nullable=False)
+    email = Column(String(100), unique=True, nullable=False)
+    phone = Column(String(15), nullable=False)
+    student_id = Column(
+        Integer,
+        ForeignKey("student_profiles.student_id"),
+        nullable=False
+    )
 
 class Subject(Base):
     __tablename__ = "subjects"

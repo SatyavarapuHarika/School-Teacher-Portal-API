@@ -1,10 +1,33 @@
 from fastapi import FastAPI, Depends,HTTPException
 from sqlalchemy.orm import Session
 from app.logger import logger
+from typing import Union
+
 
 from app.database.database import get_db
-from app.schemas.schemas import (TeacherProfileResponse,MyClassStudentResponse, AttendanceCreate,AttendanceCreateResponse,MonthlyAttendanceResponse,MarksResponse,MarksCreate,MarksCreateResponse,AnnouncementResponse,AnnouncementCreate,AnnouncementCreateResponse,FeeResponse,FeePaymentUpdate,TeacherHistoryResponse,ClassExamResultsResponse,SortBy)
-from app.services.profile_service import get_teacher_profile
+from app.schemas.schemas import (
+    TeacherProfileResponse,
+    MyClassStudentResponse,
+    ParentProfileResponse,
+    ProfileResponse,
+    UserRole,
+    AttendanceCreate,
+    AttendanceCreateResponse,
+    MonthlyAttendanceResponse,
+    MarksResponse,
+    MarksCreate,
+    MarksCreateResponse,
+    AnnouncementResponse,
+    AnnouncementCreate,
+    AnnouncementCreateResponse,
+    FeeResponse,
+    FeePaymentUpdate,
+    TeacherHistoryResponse,
+    ClassExamResultsResponse,
+    OverallAcademicResponse,
+    SortBy
+)
+from app.services.profile_service import get_profile
 from app.services.student_service import get_my_class_students,get_history_class_students
 from app.services.attendance_service import (create_attendance,get_monthly_attendance)
 from app.services.mark_service import get_marks,create_marks,get_class_exam_results
@@ -16,13 +39,64 @@ app = FastAPI()
 
 
 @app.get("/")
-def home():
+def health():
     return {"message": "School Teacher Portal API"}
 
 
-@app.get("/profile", response_model=TeacherProfileResponse)
-def profile(employee_id:str=None,db: Session = Depends(get_db)):   
-    return get_teacher_profile(db, employee_id)
+@app.get("/profile", response_model=ProfileResponse)
+def profile(
+    role: UserRole,
+    employee_id: str = None,
+    student_id: int = None,
+    parent_id: int = None,
+    db: Session = Depends(get_db)
+):
+    if role == UserRole.Teacher:
+        if employee_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="employee_id is required for Teacher"
+            )
+
+        result = get_profile(
+            db=db,
+            role=role,
+            id=employee_id
+        )
+
+    elif role == UserRole.Student:
+        if student_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="student_id is required for Student"
+            )
+
+        result = get_profile(
+            db=db,
+            role=role,
+            id=student_id
+        )
+
+    elif role == UserRole.Parent:
+        if parent_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="parent_id is required for Parent"
+            )
+
+        result = get_profile(
+            db=db,
+            role=role,
+            id=parent_id
+        )
+
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"{role} not found"
+        )
+
+    return result
 
 @app.get("/teacher-history",response_model=TeacherHistoryResponse)
 def teacher_history(employee_id: str,academic_year: int,db: Session = Depends(get_db)):
@@ -59,8 +133,8 @@ def add_attendance(attendance_data: AttendanceCreate,db: Session = Depends(get_d
     return create_attendance(db,attendance_data)
 
 
-@app.get("/marks/class-results",response_model=ClassExamResultsResponse)
-def class_exam_results(grade: int,section: str,exam_id: int,page: int,limit: int,sort_by: SortBy=SortBy.rank,db: Session = Depends(get_db)):
+@app.get("/marks/class-results",response_model=Union[ClassExamResultsResponse,OverallAcademicResponse])
+def class_exam_results(grade: int,section: str,exam_id: int=None,page: int=1,limit: int=10,sort_by: SortBy=SortBy.rank,db: Session = Depends(get_db)):
     if page < 1:
         raise HTTPException(status_code=400,detail="Page must be greater than 0")
     if limit < 1:
