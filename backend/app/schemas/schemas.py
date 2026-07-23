@@ -2,6 +2,7 @@ from datetime import date
 from pydantic import (BaseModel,field_validator)
 
 from enum import Enum
+from typing import Union
 
 class SortBy(str, Enum):
     rank = "rank"
@@ -14,7 +15,7 @@ class TeacherProfileResponse(BaseModel):
     full_name: str
     email: str
     phone: str | None = None
-    role: str
+    # role: str
     class_teacher_of: str | None = None
 
 class TeacherHistoryResponse(BaseModel):
@@ -32,6 +33,29 @@ class MyClassStudentResponse(BaseModel):
     full_name: str
     gender: str
 
+
+class ParentProfileResponse(BaseModel):
+    parent_id: int
+    parent_name: str
+    email: str
+    phone: str
+    student_id: int
+
+
+class UserRole(str, Enum):
+    Teacher = "Teacher"
+    Student = "Student"
+    Parent = "Parent"
+
+
+class ProfileResponse(BaseModel):
+    role: str
+    profile: Union[
+        TeacherProfileResponse,
+        MyClassStudentResponse,
+        ParentProfileResponse
+    ]
+    accessible_modules: list[str]
 
 class StudentAttendance(BaseModel):
     student_id: int
