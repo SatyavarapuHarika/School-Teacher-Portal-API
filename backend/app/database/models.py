@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint,TIMESTAMP, func
 from .database import Base
+from sqlalchemy.orm import relationship
 
 
 class User(Base):
@@ -108,3 +109,25 @@ class Fee(Base):
 
 
 
+class Module(Base):
+    __tablename__ = "modules"
+    module_id = Column(Integer, primary_key=True, index=True)
+    module_name = Column(String(100), nullable=False)
+    parent_module_id = Column(Integer,ForeignKey("modules.module_id"),nullable=True)
+    created_at = Column(TIMESTAMP,server_default=func.now())
+    updated_at = Column(TIMESTAMP,server_default=func.now(),onupdate=func.now())
+
+
+class RoleModule(Base):
+    __tablename__ = "role_modules"
+    role_module_id = Column(Integer, primary_key=True, index=True)
+    role_id = Column(Integer,ForeignKey("roles.role_id"),nullable=False)
+    module_id = Column(Integer,ForeignKey("modules.module_id"),nullable=False)
+    created_at = Column(TIMESTAMP,server_default=func.now())
+    updated_at = Column(TIMESTAMP,server_default=func.now(),onupdate=func.now())
+
+class Role(Base):
+    __tablename__ = "roles"
+
+    role_id = Column(Integer, primary_key=True, index=True)
+    role_name = Column(String(50), unique=True, nullable=False)

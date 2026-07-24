@@ -87,7 +87,7 @@ def profile(
         result = get_profile(
             db=db,
             role=role,
-            id=parent_id
+            id=parent_id 
         )
 
     if result is None:
