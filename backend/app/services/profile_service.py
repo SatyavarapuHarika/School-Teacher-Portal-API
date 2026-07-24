@@ -38,62 +38,65 @@
 
 
 from sqlalchemy.orm import Session
-
-from app.database.models import User, Student, Parent, ClassRoom
+from app.logger import logger
+from app.database.models import User, Student, Parent, ClassRoom, Module, Role, RoleModule 
 from app.schemas.schemas import (
     TeacherProfileResponse,
     MyClassStudentResponse,
     ParentProfileResponse,
     ProfileResponse,
     UserRole,
+
 )
 
-TEACHER_MODULES = [
-    "Dashboard",
-    "My Class",
-    "Teaching Classes",
-    "Attendance",
-    "Marks",
-    "Assignments",
-    "Announcements",
-    "Calendar",
-    "Timetable",
-]
 
-STUDENT_MODULES = [
-    "Dashboard",
-    "Attendance",
-    "Marks",
-    "Assignments",
-    "Announcements",
-    "Results",
-    "Fees",
-    "Timetable",
-]
+def get_accessible_modules(db, role_name: str):
+    logger.info(f"Fetching accessible modules for role: {role_name}")
 
-PARENT_MODULES = [
-    "Dashboard",
-    "Child Attendance",
-    "Child Marks",
-    "Assignments",
-    "Announcements",
-    "Results",
-    "Fees",
-]
 
+    modules = (
+        db.query(Module)
+        .join(
+            RoleModule,
+            Module.module_id == RoleModule.module_id
+        )
+        .join(
+            Role,
+            Role.role_id == RoleModule.role_id
+        )
+        .filter(
+            Role.role_name == role_name,
+            Module.parent_module_id == None
+        )
+        .all()
+    )
+
+    logger.info(f"{len(modules)} modules found for role '{role_name}'")
+
+    return [
+        module.module_name
+        for module in modules
+    ]
 
 def get_profile(db: Session, role: UserRole, id: int):
+    logger.info(f"Profile request received for role: {role}")
 
     if role == UserRole.Teacher:
+        logger.info(f"Fetching Teacher profile")
+
 
         teacher = (
             db.query(User)
             .filter(User.employee_id == id)
             .first()
         )
-
+        if teacher:
+            logger.info(f"Teacher profile found: {teacher.employee_id}")
+        
         if teacher is None:
             return None
+        if not teacher:
+            logger.warning(f"Teacher profile not found")
 
         classroom = (
             db.query(ClassRoom)
@@ -117,7 +120,7 @@ def get_profile(db: Session, role: UserRole, id: int):
         return ProfileResponse(
             role=role,
             profile=profile,
-            accessible_modules=TEACHER_MODULES,
+            accessible_modules=get_accessible_modules(db,"Teacher"),
         )
 
     elif role == UserRole.Student:
@@ -142,7 +145,7 @@ def get_profile(db: Session, role: UserRole, id: int):
         return ProfileResponse(
             role=role,
             profile=profile,
-            accessible_modules=STUDENT_MODULES,
+            accessible_modules=get_accessible_modules(db,"Student"),
         )
 
     elif role == UserRole.Parent:
@@ -167,7 +170,7 @@ def get_profile(db: Session, role: UserRole, id: int):
         return ProfileResponse(
             role=role,
             profile=profile,
-            accessible_modules=PARENT_MODULES,
+            accessible_modules=get_accessible_modules(db,"Parent"),
         )
 
     return None
